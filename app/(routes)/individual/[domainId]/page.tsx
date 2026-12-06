@@ -10,33 +10,29 @@ export default async function DomainPage({
   params: Promise<{ domainId: string }>;
 }) {
   const { domainId } = await params;
-  const domain = await db.domain.findUnique({
-    where: { id: domainId },
-    include: { tasks: { include: { activity: true } } },
-  });
-
-  if (!domain?.id) {
-    redirect("/domains");
-  }
-
   const today = new Date().toISOString().slice(0, 10);
   const firstDay = new Date(`${today}T00:00:00.000Z`);
   firstDay.setUTCDate(firstDay.getUTCDate() - 6);
   const firstDayString = firstDay.toISOString().slice(0, 10);
 
-  const tasks = await db.task.findMany({
-    where: { domainId },
-    include: {
-      activity: {
-        where: {
-          day: { gte: firstDayString, lte: today },
+  const [domain, tasks] = await Promise.all([
+    db.domain.findUnique({ where: { id: domainId } }),
+    db.task.findMany({
+      where: { domainId },
+      select: {
+        finalTimeMS: true,
+        activity: {
+          where: { day: { gte: firstDayString, lte: today } },
+          select: { duration: true },
         },
       },
-    },
-  });
+    }),
+  ]);
+
+  if (!domain) redirect("/domains");
 
   const weekTotalPlannedScore = tasks.reduce(
-    (acc, curr) => Number(acc) + Number(curr.finalTimeMS),
+    (acc, curr) => Number(acc) + Number(curr.finalTimeMS ?? 0),
     0,
   );
 
@@ -44,7 +40,7 @@ export default async function DomainPage({
     (acc, curr) =>
       acc +
       curr.activity.reduce(
-        (acc, curr) => Number(acc) + Number(curr.duration),
+        (acc, curr) => Number(acc) + Number(curr.duration ?? 0),
         0,
       ),
     0,

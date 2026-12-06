@@ -45,7 +45,13 @@ export const DaysRow = () => {
   }, [isClient, currentDate]);
 
   if (!isClient || !currentDate) {
-    return null;
+    return (
+      <div role="status" aria-label="Loading calendar days" className="flex w-full min-h-16 items-center gap-1.5 overflow-hidden">
+        {Array.from({ length: 7 }, (_, index) => (
+          <div key={index} aria-hidden="true" className="h-14 min-w-14 animate-pulse motion-reduce:animate-none rounded-xl bg-white/8" />
+        ))}
+      </div>
+    );
   }
 
   const today = currentDate.toLocaleDateString("en-CA");

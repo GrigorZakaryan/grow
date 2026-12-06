@@ -10,6 +10,10 @@ interface DomainProps {
   updatedAt: Date;
   tasks: Task[];
   relfections: Relfection[];
+  _count: {
+    tasks: number;
+    relfections: number;
+  };
 }
 
 export const HomeDomains = ({ domains }: { domains: DomainProps[] }) => {

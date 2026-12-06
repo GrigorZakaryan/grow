@@ -34,33 +34,17 @@ export const GET = async (req: NextRequest) => {
     yesterday.setUTCDate(yesterday.getUTCDate() - 1);
     const yesterdayString = yesterday.toISOString().slice(0, 10);
 
-    const checkboxTasks = await db.task.findMany({
+    // Reset stale checkbox streaks in one write instead of reading and updating
+    // every checkbox task individually on each home page load.
+    await db.task.updateMany({
       where: {
         countType: "CHECKBOX",
-      },
-      include: {
         activity: {
-          where: {
-            day: {
-              in: [yesterdayString, today],
-            },
-          },
+          none: { day: { in: [yesterdayString, today] } },
         },
       },
+      data: { streakDays: 0 },
     });
-
-    await Promise.all(
-      checkboxTasks.map(async (task) => {
-        // Keep a streak started today even when there was no activity yesterday.
-        // A streak is stale only when there was no activity yesterday or today.
-        if (task.activity.length === 0) {
-          await db.task.update({
-            where: { id: task.id },
-            data: { streakDays: 0 },
-          });
-        }
-      }),
-    );
 
     /*
      * Reset repeating tasks that haven't been reset today.

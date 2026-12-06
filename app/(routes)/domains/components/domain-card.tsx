@@ -1,15 +1,12 @@
 "use client";
 import Link from "next/link";
 import { motion } from "motion/react";
-import { Domain, Relfection, Task } from "@/lib/generated/prisma/client";
-
 interface DomainProps {
   id: string;
   label: string;
   createdAt: Date;
   updatedAt: Date;
-  tasks: Task[];
-  relfections: Relfection[];
+  _count: { tasks: number };
 }
 
 export const DomainCard = ({ domain }: { domain: DomainProps }) => {
@@ -24,11 +21,11 @@ export const DomainCard = ({ domain }: { domain: DomainProps }) => {
         <div className="w-full h-[50%] bg-[#c9184a] absolute bottom-0 left-0 rounded-b-2xl p-2 z-20">
           <div className="flex flex-col items-start">
             <h1 className="text-md font-semibold text-white">{domain.label}</h1>
-            <p className="text-sm text-white/90">{domain.tasks.length}</p>
+            <p className="text-sm text-white/90">{domain._count.tasks}</p>
           </div>
         </div>
         <div className="w-full">
-          {domain.tasks.length > 0 && (
+          {domain._count.tasks > 0 && (
             <div className="w-18.75 h-20 bg-gray-100 rounded-2xl absolute z-0 -rotate-3 bottom-5 shadow p-3">
               <div className="flex flex-col items-center gap-1">
                 <div className="w-full h-1 rounded-full bg-gray-300" />
@@ -38,7 +35,7 @@ export const DomainCard = ({ domain }: { domain: DomainProps }) => {
               </div>
             </div>
           )}
-          {domain.tasks.length > 1 && (
+          {domain._count.tasks > 1 && (
             <div className="w-18.75 h-20 bg-gray-100 rounded-2xl absolute z-0 rotate-3 bottom-3 shadow right-12 p-3">
               <div className="flex flex-col items-center gap-1">
                 <div className="w-full h-1 rounded-full bg-gray-300" />
@@ -47,7 +44,7 @@ export const DomainCard = ({ domain }: { domain: DomainProps }) => {
               </div>
             </div>
           )}
-          {domain.tasks.length > 2 && (
+          {domain._count.tasks > 2 && (
             <div className="w-18.75 h-20 bg-gray-100 rounded-2xl absolute z-0 rotate-2 bottom-5 shadow right-2 p-3">
               <div className="flex flex-col items-center gap-1">
                 <div className="w-full h-1 rounded-full bg-gray-300" />

@@ -1,9 +1,5 @@
-import { Spinner } from "@/components/ui/spinner";
+import { RoutePageSkeleton } from "@/components/ui/page-skeletons";
 
-export default async function Loading() {
-  return (
-    <div className="flex items-center justify-center w-full h-full">
-      <Spinner className="w-7 h-7" />
-    </div>
-  );
+export default function Loading() {
+  return <RoutePageSkeleton />;
 }

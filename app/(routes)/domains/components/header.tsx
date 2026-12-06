@@ -2,16 +2,7 @@
 
 import { format } from "date-fns";
 import { Plus } from "lucide-react";
-import localFont from "next/font/local";
 import { useDomainForm } from "../stores/use-domain-form";
-
-const SFSemibold = localFont({
-  src: "../../../fonts/SF-Compact-Text-Semibold.otf",
-});
-
-const SFRegular = localFont({
-  src: "../../../fonts/SF-Compact.ttf",
-});
 
 export const Header = () => {
   const { setOpen } = useDomainForm();
@@ -19,10 +10,10 @@ export const Header = () => {
     <header>
       <div className="w-full flex items-center justify-between">
         <div>
-          <h1 className={`text-2xl font-semibold ${SFSemibold.className}`}>
+          <h1 className="text-2xl font-semibold">
             Domains
           </h1>
-          <p className={`text-xs opacity-50 ${SFRegular}`}>
+          <p className="text-xs opacity-50">
             {format(new Date(), "EEEE, dd  MMM")}
           </p>
         </div>

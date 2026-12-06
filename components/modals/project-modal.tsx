@@ -1,6 +1,7 @@
 "use client";
 
 import { useProjectForm } from "@/app/(routes)/individual/[domainId]/stores/use-project-form";
+import type { DomainProps } from "@/components/modals/task-modal";
 import { Domain } from "@/lib/generated/prisma/client";
 import axios from "axios";
 import { ChevronDown, Search, Check, X } from "lucide-react";
@@ -8,7 +9,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState } from "react";
 
 type ProjectModalProps = {
-  domains: Domain[];
+  domains: DomainProps[];
 };
 
 export const ProjectModal = ({ domains }: ProjectModalProps) => {
@@ -16,7 +17,7 @@ export const ProjectModal = ({ domains }: ProjectModalProps) => {
 
   const [content, setContent] = useState<"main" | "domain">("main");
   const [label, setLabel] = useState("");
-  const [domain, setDomain] = useState<Domain | null>(null);
+  const [domain, setDomain] = useState<DomainProps | null>(null);
 
   // Reset the form whenever the modal opens.
   useEffect(() => {
@@ -185,9 +186,9 @@ const DomainContent = ({
   setDomain,
   setContent,
 }: {
-  domains: Domain[];
-  selectedDomain: Domain | null;
-  setDomain: (domain: Domain) => void;
+  domains: DomainProps[];
+  selectedDomain: DomainProps | null;
+  setDomain: (domain: DomainProps) => void;
   setContent: (content: "main" | "domain") => void;
 }) => {
   const [search, setSearch] = useState("");
@@ -196,7 +197,7 @@ const DomainContent = ({
     domain.label.toLowerCase().includes(search.toLowerCase().trim()),
   );
 
-  const handleSelect = (domain: Domain) => {
+  const handleSelect = (domain: DomainProps) => {
     setDomain(domain);
     setContent("main");
   };

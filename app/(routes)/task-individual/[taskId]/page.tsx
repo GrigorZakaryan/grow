@@ -5,10 +5,11 @@ import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis } from "recharts";
 import flame from "@/public/flame.png";
 import Image from "next/image";
 import { useEffect, useState } from "react";
-import { Activity, Task } from "@/lib/generated/prisma/client";
+import { Activity } from "@/lib/generated/prisma/client";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { formatMinutes } from "@/utils/time-converter";
+import { TaskInsightsSkeleton } from "@/components/ui/client-skeletons";
 import {
   TaskProps,
   useTaskForm,
@@ -21,20 +22,54 @@ export default function TaskIndividual({
 }) {
   const [activities, setActivities] = useState<Activity[]>([]);
   const [task, setTaskState] = useState<TaskProps>();
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   const { taskId } = useParams<{ taskId: string }>();
   const { setTask } = useTaskForm();
 
   useEffect(() => {
+    const controller = new AbortController();
     const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    fetch(
-      `/api/activity?days=7&taskId=${taskId}&timeZone=${encodeURIComponent(timeZone)}`,
-    )
-      .then((res) => res.json())
-      .then(setActivities);
-    fetch(`/api/task/${taskId}`)
-      .then((res) => res.json())
-      .then(setTaskState);
-  }, [taskId]);
+    setLoading(true);
+    setError(false);
+
+    fetch(`/api/task/${taskId}?timeZone=${encodeURIComponent(timeZone)}`, {
+      signal: controller.signal,
+    })
+      .then((res) => {
+        if (!res.ok) throw new Error("Failed to load task");
+        return res.json();
+      })
+      .then((data) => {
+        setTaskState(data);
+        setActivities(data.activity ?? []);
+      })
+      .catch((fetchError) => {
+        if (fetchError.name !== "AbortError") setError(true);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+
+    return () => controller.abort();
+  }, [taskId, reloadKey]);
+
+  if (loading) return <TaskInsightsSkeleton />;
+
+  if (error || !task) {
+    return (
+      <div className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
+        <p className="text-sm text-white/60">This task couldn’t be loaded.</p>
+        <button
+          onClick={() => setReloadKey((key) => key + 1)}
+          className="rounded-full border border-white/15 px-4 py-2 text-sm"
+        >
+          Try again
+        </button>
+      </div>
+    );
+  }
 
   const lastSevenDays = Array.from({ length: 7 }, (_, i) => {
     const date = new Date();

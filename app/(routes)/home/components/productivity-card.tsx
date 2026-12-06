@@ -4,6 +4,7 @@ import axios from "axios";
 import { format, parseISO } from "date-fns";
 import { useEffect, useId, useMemo, useState } from "react";
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis } from "recharts";
+import { ProductivityCardSkeleton } from "@/components/ui/client-skeletons";
 
 type ProductivityDay = {
   date: string;
@@ -28,10 +29,13 @@ export const ProductivityCard = () => {
   const [previousTotal, setPreviousTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let active = true;
     const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    setLoading(true);
+    setError(false);
 
     axios
       .get<ProductivityResponse>(
@@ -52,7 +56,7 @@ export const ProductivityCard = () => {
     return () => {
       active = false;
     };
-  }, []);
+  }, [reloadKey]);
 
   const summary = useMemo(() => {
     const total = days.reduce((sum, day) => sum + day.activities, 0);
@@ -65,15 +69,15 @@ export const ProductivityCard = () => {
     return { total, average: (total / 7).toFixed(1), percentChange };
   }, [days, previousTotal]);
 
+  if (loading) return <ProductivityCardSkeleton />;
+
   return (
     <section
       className="mx-5 mt-7 flex min-h-40 items-center gap-4 rounded-[26px] bg-white/7 p-5"
       aria-labelledby="productivity-title"
     >
       <div className="h-28 min-w-0 w-[42%] shrink-0">
-        {loading ? (
-          <div className="h-full animate-pulse rounded-2xl bg-white/4" />
-        ) : error ? (
+        {error ? (
           <div className="flex h-full items-center justify-center text-center text-xs text-white/50">
             Chart unavailable
           </div>
@@ -121,7 +125,15 @@ export const ProductivityCard = () => {
         {loading ? (
           <div className="mt-3 h-9 w-28 animate-pulse rounded-lg bg-white/6" />
         ) : error ? (
-          <p className="mt-2 text-sm text-white/50">Could not load activity.</p>
+          <div className="mt-2">
+            <p className="text-sm text-white/50">Could not load activity.</p>
+            <button
+              onClick={() => setReloadKey((key) => key + 1)}
+              className="mt-2 text-xs text-white/70 underline underline-offset-2"
+            >
+              Try again
+            </button>
+          </div>
         ) : (
           <>
             <div className="mt-1 flex flex-wrap items-baseline gap-x-2">

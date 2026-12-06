@@ -1,16 +1,11 @@
 export const dynamic = "force-dynamic";
 import type { Metadata } from "next";
 import { Geist } from "next/font/google";
-import localFont from "next/font/local";
 import "./globals.css";
 import { cn } from "@/lib/utils";
 import { ThemeProvider } from "@/components/theme-provider";
 
 const geist = Geist({ subsets: ["latin"], variable: "--font-sans" });
-
-const SF = localFont({
-  src: "./fonts/SF-Compact-Text-Medium.otf",
-});
 
 export const metadata: Metadata = {
   title: "Grow",
@@ -29,7 +24,7 @@ export default function RootLayout({
         "h-full",
         "antialiased",
         "bg-white dark:bg-black",
-        SF.className,
+        geist.className,
         "font-sans",
         geist.variable,
       )}

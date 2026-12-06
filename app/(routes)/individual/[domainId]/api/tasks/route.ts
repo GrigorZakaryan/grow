@@ -1,4 +1,5 @@
 import db from "@/lib/db";
+import { formatInTimeZone } from "date-fns-tz";
 import { NextRequest, NextResponse } from "next/server";
 
 export const POST = async (
@@ -68,13 +69,24 @@ export const GET = async (
 ) => {
   const { searchParams } = new URL(req.url);
   const localTime = searchParams.get("localTime");
+  const timeZone = searchParams.get("timeZone") ?? "UTC";
   const { domainId } = await params;
 
   if (!localTime || !domainId)
     return new NextResponse("Missing params", { status: 400 });
 
   const clientDate = new Date(localTime);
+  try {
+    Intl.DateTimeFormat("en-US", { timeZone });
+  } catch {
+    return new NextResponse("Invalid timezone", { status: 400 });
+  }
+
   clientDate.setUTCHours(0, 0, 0, 0);
+  const today = formatInTimeZone(new Date(localTime), timeZone, "yyyy-MM-dd");
+  const firstDayDate = new Date(`${today}T00:00:00.000Z`);
+  firstDayDate.setUTCDate(firstDayDate.getUTCDate() - 6);
+  const firstDay = firstDayDate.toISOString().slice(0, 10);
 
   // Perform the bulk update only on REPEATING tasks that are outdated
   await db.task.updateMany({
@@ -95,6 +107,14 @@ export const GET = async (
   const tasks = await db.task.findMany({
     where: { domainId: domainId },
     orderBy: { createdAt: "asc" }, // Optional: ensure consistent order
+    include: {
+      domain: { include: { projects: true } },
+      project: true,
+      activity: {
+        where: { day: { gte: firstDay, lte: today } },
+        orderBy: [{ day: "asc" }, { startTime: "asc" }],
+      },
+    },
   });
 
   return NextResponse.json(tasks, { status: 200 });

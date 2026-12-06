@@ -13,7 +13,7 @@ import {
   StepForward,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { format } from "date-fns";
 import { Activity } from "@/lib/generated/prisma/client";
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis } from "recharts";
@@ -32,11 +32,12 @@ import Link from "next/link";
 export const TaskCard = ({
   task,
   onTaskUpdate,
+  activities,
 }: {
   task: TaskProps;
   onTaskUpdate: () => Promise<void>;
+  activities: Activity[];
 }) => {
-  const [activities, setActivities] = useState<Activity[]>([]);
   const { setTime, toggleOpen, setTaskId, setDomainId, taskId, time } =
     useTimer();
   const [loading, setLoading] = useState(false);
@@ -85,15 +86,6 @@ export const TaskCard = ({
       setLoading(false);
     }
   };
-
-  useEffect(() => {
-    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    fetch(
-      `/api/activity?days=7&taskId=${task.id}&timeZone=${encodeURIComponent(timeZone)}`,
-    )
-      .then((res) => res.json())
-      .then(setActivities);
-  }, [task.id]);
 
   const lastSevenDays = Array.from({ length: 7 }, (_, i) => {
     const date = new Date();

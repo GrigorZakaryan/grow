@@ -110,6 +110,26 @@ export const TimesCol = ({
       .filter((task): task is NonNullable<typeof task> => task !== null);
   }, [tasks, selectedDay]);
 
+  const tasksByHour = useMemo(() => {
+    const grouped = new Map<number, typeof tasksWithLayout>();
+    for (const task of tasksWithLayout) {
+      const hourTasks = grouped.get(task.hour) ?? [];
+      hourTasks.push(task);
+      grouped.set(task.hour, hourTasks);
+    }
+    return grouped;
+  }, [tasksWithLayout]);
+
+  const activitiesByHour = useMemo(() => {
+    const grouped = new Map<number, typeof activitiesWithLayout>();
+    for (const activity of activitiesWithLayout) {
+      const hourActivities = grouped.get(activity.hour) ?? [];
+      hourActivities.push(activity);
+      grouped.set(activity.hour, hourActivities);
+    }
+    return grouped;
+  }, [activitiesWithLayout]);
+
   return (
     <div className="flex flex-col w-full h-full pb-25 pt-5">
       <div className="flex items-center w-full">
@@ -128,10 +148,8 @@ export const TimesCol = ({
             ? (currentDate.getMinutes() / 60) * 100
             : 0;
 
-          const hourTasks = tasksWithLayout.filter((task) => task.hour === idx);
-          const hourActivity = activitiesWithLayout.filter(
-            (activity) => activity.hour === idx,
-          );
+          const hourTasks = tasksByHour.get(idx) ?? [];
+          const hourActivity = activitiesByHour.get(idx) ?? [];
 
           return (
             <div

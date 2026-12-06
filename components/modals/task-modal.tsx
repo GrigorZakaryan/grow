@@ -39,6 +39,7 @@ type Content =
   | "calendar";
 
 type TaskType = "QTY" | "TIME" | "CHECKBOX" | null;
+type RecurrenceFrequency = "DAILY" | "WEEKLY" | "MONTHLY";
 
 export const TaskModal = ({ domains }: TaskModalProps) => {
   const { openTask, setClose, task } = useTaskForm();
@@ -72,6 +73,9 @@ export const TaskModal = ({ domains }: TaskModalProps) => {
   const [reccurence, setReccurence] = useState<"ONE_TIME" | "REPEATING">(
     task?.recurrence || "ONE_TIME",
   );
+  const [frequency, setFrequency] = useState<RecurrenceFrequency>(
+    task?.frequency || "DAILY",
+  );
 
   // Reset the form whenever the modal opens.
   useEffect(() => {
@@ -85,6 +89,11 @@ export const TaskModal = ({ domains }: TaskModalProps) => {
       setQuantity(null);
       setPriority(0);
       setProject(null);
+      setDate(undefined);
+      setStartTime(undefined);
+      setEndTime(undefined);
+      setReccurence("ONE_TIME");
+      setFrequency("DAILY");
     } else if (openTask && task) {
       setContent("main");
       setLabel(task.label);
@@ -95,6 +104,11 @@ export const TaskModal = ({ domains }: TaskModalProps) => {
       setQuantity(task.finalQty || null);
       setPriority(task.priority);
       setProject(task.project);
+      setDate(task.day || undefined);
+      setStartTime(task.startTime || undefined);
+      setEndTime(task.endTime || undefined);
+      setReccurence(task.recurrence);
+      setFrequency(task.frequency || "DAILY");
     }
   }, [openTask]);
 
@@ -105,7 +119,8 @@ export const TaskModal = ({ domains }: TaskModalProps) => {
       try {
         await axios.post(`/individual/${domain.id}/api/tasks`, {
           label,
-          reccurence,
+          recurrence: reccurence,
+          frequency: reccurence === "REPEATING" ? frequency : undefined,
           countType: type,
           priority,
           day: date,
@@ -123,7 +138,8 @@ export const TaskModal = ({ domains }: TaskModalProps) => {
       try {
         await axios.patch(`/individual/${domain.id}/${task.id}/api/edit`, {
           label,
-          reccurence,
+          recurrence: reccurence,
+          frequency: reccurence === "REPEATING" ? frequency : undefined,
           countType: type,
           priority,
           day: date,
@@ -302,6 +318,8 @@ export const TaskModal = ({ domains }: TaskModalProps) => {
                     <CalendarContent
                       setReccurence={setReccurence}
                       reccurence={reccurence}
+                      setFrequency={setFrequency}
+                      frequency={frequency}
                       startTime={startTime}
                       endTime={endTime}
                       setStartTime={setStartTime}
@@ -965,9 +983,11 @@ const CalendarContent = ({
   startTime,
   endTime,
   reccurence,
+  frequency,
   setStartTime,
   setEndTime,
   setReccurence,
+  setFrequency,
   date,
 }: {
   setContent: (content: Content) => void;
@@ -975,7 +995,9 @@ const CalendarContent = ({
   setStartTime: (time: string | undefined) => void;
   setEndTime: (time: string | undefined) => void;
   setReccurence: (reccurence: "ONE_TIME" | "REPEATING") => void;
+  setFrequency: (frequency: RecurrenceFrequency) => void;
   reccurence: "ONE_TIME" | "REPEATING";
+  frequency: RecurrenceFrequency;
   startTime: string | undefined;
   endTime: string | undefined;
   date: string | undefined;
@@ -1013,6 +1035,9 @@ const CalendarContent = ({
           />
         </div>
       </div>
+      <p className="mt-3 text-xs text-white/45">
+        Task reminders use this date and start time.
+      </p>
       <div className="mt-5">
         <label className="text-xs text-white/40 mb-2 block">Recurrence</label>
         <select
@@ -1023,8 +1048,30 @@ const CalendarContent = ({
           className="h-14 bg-white/10 px-3 w-full rounded-xl text-white outline-none"
         >
           <option value="ONE_TIME">One Time</option>
+          <option value="REPEATING">Repeating</option>
         </select>
       </div>
+      {reccurence === "REPEATING" && (
+        <div className="mt-5">
+          <label className="text-xs text-white/40 mb-2 block">Repeat</label>
+          <select
+            value={frequency}
+            onChange={(event) =>
+              setFrequency(event.target.value as RecurrenceFrequency)
+            }
+            className="h-14 bg-white/10 px-3 w-full rounded-xl text-white outline-none"
+          >
+            <option value="DAILY">Daily</option>
+            <option value="WEEKLY">Weekly</option>
+            <option value="MONTHLY">Monthly</option>
+          </select>
+          {frequency !== "DAILY" && (
+            <p className="mt-2 text-xs text-white/45">
+              The selected date sets the weekday or day of month.
+            </p>
+          )}
+        </div>
+      )}
     </main>
   );
 };

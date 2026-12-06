@@ -99,6 +99,7 @@ model Task {
   endTime       String?
 
   activity      Activity[]
+  pushDeliveries PushDelivery[]
 
   streakDays    Int?
 
@@ -108,6 +109,39 @@ model Task {
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
   lastResetAt   DateTime?
+}
+
+model PushSettings {
+  id              String   @id @default("default")
+  timeZone        String   @default("UTC")
+  reminderMinutes Int      @default(0)
+  updatedAt       DateTime @updatedAt
+}
+
+model PushSubscription {
+  id        String   @id @default(uuid())
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  deliveries PushDelivery[]
+}
+
+model PushDelivery {
+  id             String           @id @default(uuid())
+  taskId         String
+  subscriptionId String
+  scheduledFor   DateTime
+  sentAt         DateTime?
+  lockedUntil    DateTime?
+  attempts       Int              @default(0)
+  task           Task             @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  subscription   PushSubscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+
+  @@unique([taskId, subscriptionId, scheduledFor])
+  @@index([scheduledFor, sentAt])
 }
 
 model Activity {

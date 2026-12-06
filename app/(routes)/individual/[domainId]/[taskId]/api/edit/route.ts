@@ -19,16 +19,13 @@ export const PATCH = async (
     startTime,
     endTime,
   } = body;
-  let { deadline, frequency } = body;
+  const frequency = body.frequency;
 
   // 1. Validation logic
   if (!label) return new NextResponse("Missing Label!", { status: 400 });
-  if (recurrence === "ONE_TIME" && !deadline)
-    return new NextResponse("Missing deadline!", { status: 400 });
 
   // 2. Data Preparation
-  if (recurrence === "REPEATING") deadline = undefined;
-  if (recurrence === "ONE_TIME") frequency = undefined;
+  const taskFrequency = recurrence === "ONE_TIME" ? undefined : frequency;
 
   try {
     await db.task.update({
@@ -37,7 +34,7 @@ export const PATCH = async (
         label,
         description,
         recurrence,
-        frequency,
+        frequency: taskFrequency,
         countType,
         status: "UPCOMING",
         domainId,

@@ -20,6 +20,48 @@ You can start editing the page by modifying `app/page.tsx`. The page auto-update
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
+## Web Push task reminders
+
+Push reminders use the task's `day` and `startTime` in the time zone saved in Settings. Tasks need both values to receive a reminder. The default is at the start time; Settings can move it up to 60 minutes earlier. Repeating daily, weekly, and monthly tasks are scheduled using their frequency and, for weekly/monthly tasks, their `day` as the recurrence anchor.
+
+### Configure the server
+
+Generate a VAPID key pair and keep the private key on the server:
+
+```bash
+npx web-push generate-vapid-keys
+```
+
+Set these environment variables in `.env.local` and in the deployment environment. Do not commit the private key or cron secret:
+
+```text
+NEXT_PUBLIC_VAPID_PUBLIC_KEY=<generated public key>
+VAPID_PRIVATE_KEY=<generated private key>
+VAPID_SUBJECT=mailto:you@example.com
+CRON_SECRET=<long random secret>
+```
+
+For example, generate a cron secret with `openssl rand -hex 32`. Use HTTPS in production; browsers only allow service workers and push subscriptions on secure origins (localhost is allowed for development).
+
+Apply the Prisma schema and generate its client:
+
+```bash
+npx prisma db push
+npx prisma generate
+```
+
+This repository currently uses Prisma schema synchronization and has no existing migration history.
+
+### Schedule reminder delivery
+
+The app exposes `GET` and `POST /api/cron/push-reminders`. Configure your hosting provider or another scheduler to call it once per minute with this header:
+
+```text
+Authorization: Bearer <CRON_SECRET>
+```
+
+The endpoint only sends reminders in a five-minute window after their configured reminder time, skips completed or dismissed tasks, and records each task occurrence per device to avoid duplicate sends. Stale browser subscriptions are removed automatically.
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:

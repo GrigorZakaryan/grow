@@ -47,6 +47,7 @@ export const TaskCard = ({
       setLoading(true);
       await axios.patch(`/individual/${task.domainId}/${task.id}/api`, {
         checked: true,
+        day: format(new Date(), "yyyy-MM-dd"),
       });
       await onTaskUpdate();
     } catch (err) {
@@ -61,6 +62,7 @@ export const TaskCard = ({
       setLoading(true);
       await axios.patch(`/individual/${task.domainId}/${task.id}/api`, {
         qty: 1,
+        day: format(new Date(), "yyyy-MM-dd"),
       });
       await onTaskUpdate();
     } catch (err) {
@@ -85,7 +87,10 @@ export const TaskCard = ({
   };
 
   useEffect(() => {
-    fetch(`/api/activity?days=7&taskId=${task.id}`)
+    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    fetch(
+      `/api/activity?days=7&taskId=${task.id}&timeZone=${encodeURIComponent(timeZone)}`,
+    )
       .then((res) => res.json())
       .then(setActivities);
   }, [task.id]);
@@ -98,7 +103,7 @@ export const TaskCard = ({
     const dateString = format(date, "yyyy-MM-dd");
 
     const dayActivities = activities.filter((activity) => {
-      return format(new Date(activity.date), "yyyy-MM-dd") === dateString;
+      return activity.day === dateString;
     });
 
     const duration = dayActivities.reduce(

@@ -30,11 +30,9 @@ export const GET = async (req: NextRequest) => {
     const today = formatInTimeZone(now, timeZone, "yyyy-MM-dd");
 
     const startOfToday = fromZonedTime(`${today} 00:00:00`, timeZone);
-
-    const startOfYesterday = new Date(startOfToday);
-    startOfYesterday.setUTCDate(startOfYesterday.getUTCDate() - 1);
-    const startOfTomorrow = new Date(startOfToday);
-    startOfTomorrow.setUTCDate(startOfTomorrow.getUTCDate() + 1);
+    const yesterday = new Date(`${today}T00:00:00.000Z`);
+    yesterday.setUTCDate(yesterday.getUTCDate() - 1);
+    const yesterdayString = yesterday.toISOString().slice(0, 10);
 
     const checkboxTasks = await db.task.findMany({
       where: {
@@ -43,9 +41,8 @@ export const GET = async (req: NextRequest) => {
       include: {
         activity: {
           where: {
-            date: {
-              gte: startOfYesterday,
-              lt: startOfTomorrow,
+            day: {
+              in: [yesterdayString, today],
             },
           },
         },

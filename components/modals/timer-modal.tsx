@@ -5,6 +5,7 @@ import { RadialProgress } from "../radial-progress";
 import { useTimer } from "./stores/use-timer-store";
 import { motion, AnimatePresence } from "motion/react";
 import axios from "axios";
+import { format } from "date-fns";
 
 export const Timer = () => {
   const { open, time, taskId, domainId } = useTimer();
@@ -69,6 +70,7 @@ export const Timer = () => {
       setLoading(true);
       await axios.patch(`/individual/${domainId}/${taskId}/api`, {
         time: elapsed,
+        day: format(new Date(), "yyyy-MM-dd"),
       });
     } catch (err) {
       console.error(err);

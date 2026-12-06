@@ -1,100 +1,174 @@
 import db from "@/lib/db";
-import { TaskStatus } from "@/lib/generated/prisma/enums";
+import { TaskCountType } from "@/lib/generated/prisma/enums";
+import { formatInTimeZone } from "date-fns-tz";
 import { NextRequest, NextResponse } from "next/server";
 
+const countTypes = ["TIME", "QTY", "CHECKBOX"] as const;
+
+const isDateOnly = (value: unknown): value is string => {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return false;
+  }
+
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+};
+
 export const POST = async (req: NextRequest) => {
-  const body = await req.json();
-
-  const { taskId, date, projectId } = body;
-  let { duration } = body;
-
-  if (!taskId) {
-    return new NextResponse("Task Id is missing!", { status: 400 });
-  }
-
-  const existingTask = await db.task.findUnique({ where: { id: taskId } });
-
-  if (!existingTask) {
-    return new NextResponse("Task doesn't exist!", { status: 404 });
-  }
-
-  if (!date) {
-    return new NextResponse("Date is missing!", { status: 400 });
-  }
-
-  if (!duration || duration < 5) {
-    duration = 10;
-  }
-
-  let updatedData = {
-    status: "IN_PROGRESS" as TaskStatus,
-    timeMS:
-      existingTask.countType === "TIME" &&
-      Number(existingTask.finalTimeMS) < duration * 60_000
-        ? existingTask.finalTimeMS
-        : duration * 60_000,
-    checked: existingTask.countType === "CHECKBOX" && true,
-    // Implement Quantity
-  };
-
-  if (existingTask.countType === "CHECKBOX") {
-    updatedData.status = "DONE";
-  } else if (existingTask.countType === "TIME") {
-    if (Number() <= duration * 60_000) {
-      updatedData.status = "DONE";
-    } else {
-      updatedData.status = "IN_PROGRESS";
-    }
-  }
-  // Implement Quantity Check
+  let body: any;
 
   try {
-    await db.activity.create({
-      data: { date, duration: duration * 60_000, taskId, projectId },
+    body = await req.json();
+  } catch {
+    return new NextResponse("Invalid JSON body", { status: 400 });
+  }
+
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return new NextResponse("Invalid activity payload", { status: 400 });
+  }
+
+  const label = typeof body.label === "string" ? body.label.trim() : "";
+  const domainId = typeof body.domainId === "string" ? body.domainId : "";
+
+  if (!label || !domainId) {
+    return new NextResponse("Label and domainId are required", { status: 400 });
+  }
+
+  if (!countTypes.includes(body.countType)) {
+    return new NextResponse("Invalid countType", { status: 400 });
+  }
+
+  if (body.day != null && !isDateOnly(body.day)) {
+    return new NextResponse("day must use YYYY-MM-DD format", { status: 400 });
+  }
+
+  const countType = body.countType as TaskCountType;
+  const duration = body.duration;
+  const qty = body.qty;
+
+  if (
+    countType === "TIME" &&
+    (typeof duration !== "number" ||
+      !Number.isInteger(duration) ||
+      duration < 0)
+  ) {
+    return new NextResponse("duration must be a non-negative number", {
+      status: 400,
+    });
+  }
+
+  if (
+    countType === "QTY" &&
+    (typeof qty !== "number" || !Number.isInteger(qty) || qty < 0)
+  ) {
+    return new NextResponse("qty must be a non-negative integer", {
+      status: 400,
+    });
+  }
+
+  try {
+    const domain = await db.domain.findUnique({ where: { id: domainId } });
+    if (!domain) {
+      return new NextResponse("Domain doesn't exist", { status: 404 });
+    }
+
+    const projectId = typeof body.projectId === "string" ? body.projectId : null;
+    if (projectId) {
+      const project = await db.project.findUnique({ where: { id: projectId } });
+      if (!project || project.domainId !== domainId) {
+        return new NextResponse("Project doesn't belong to the domain", {
+          status: 400,
+        });
+      }
+    }
+
+    const taskId = typeof body.taskId === "string" ? body.taskId : null;
+    if (taskId) {
+      const task = await db.task.findUnique({ where: { id: taskId } });
+      if (!task || task.domainId !== domainId) {
+        return new NextResponse("Task doesn't belong to the domain", {
+          status: 400,
+        });
+      }
+    }
+
+    const activity = await db.activity.create({
+      data: {
+        label,
+        description:
+          typeof body.description === "string"
+            ? body.description.trim() || null
+            : null,
+        countType,
+        day: body.day ?? null,
+        startTime:
+          typeof body.startTime === "string" ? body.startTime || null : null,
+        endTime: typeof body.endTime === "string" ? body.endTime || null : null,
+        duration: countType === "TIME" ? duration : null,
+        qty: countType === "QTY" ? qty : null,
+        checked:
+          countType === "CHECKBOX"
+            ? typeof body.checked === "boolean"
+              ? body.checked
+              : true
+            : null,
+        taskId,
+        projectId,
+        domainId,
+      },
     });
 
-    try {
-      await db.task.update({
-        where: { id: existingTask.id },
-        data: updatedData,
-      });
-      return new NextResponse("Activity created & Task Updated!", {
-        status: 200,
-      });
-    } catch (err) {
-      console.error(err);
-      return new NextResponse("Something went wrong!", { status: 500 });
-    }
-  } catch (err) {
-    console.error("[ACTIVITY]: ", err);
-    return new NextResponse("Something went wrong!", { status: 500 });
+    return NextResponse.json(activity, { status: 201 });
+  } catch (error) {
+    console.error("[ACTIVITY CREATE]:", error);
+    return new NextResponse("Something went wrong", { status: 500 });
   }
 };
 
 export async function GET(req: NextRequest) {
-  const days = Number(req.nextUrl.searchParams.get("days") ?? 7);
-  const taskId = req.nextUrl.searchParams.get("taskId");
+  const searchParams = req.nextUrl.searchParams;
+  const taskId = searchParams.get("taskId");
+  const domainId = searchParams.get("domainId");
+  const days = Number(searchParams.get("days") ?? 7);
+  const timeZone = searchParams.get("timeZone") ?? "UTC";
 
-  const now = new Date();
+  if (!taskId && !domainId) {
+    return new NextResponse("taskId or domainId is required", { status: 400 });
+  }
 
-  const startDate = new Date(now);
-  startDate.setDate(now.getDate() - (days - 1));
+  if (!Number.isInteger(days) || days < 1 || days > 3660) {
+    return new NextResponse("days must be an integer between 1 and 3660", {
+      status: 400,
+    });
+  }
 
-  // Start from midnight
-  startDate.setHours(0, 0, 0, 0);
+  try {
+    Intl.DateTimeFormat("en-US", { timeZone });
+  } catch {
+    return new NextResponse("Invalid timezone", { status: 400 });
+  }
 
-  const activities = await db.activity.findMany({
-    where: {
-      taskId,
-      date: {
-        gte: startDate,
-        lte: now,
+  try {
+    const today = formatInTimeZone(new Date(), timeZone, "yyyy-MM-dd");
+    const startDay = new Date(`${today}T00:00:00.000Z`);
+    startDay.setUTCDate(startDay.getUTCDate() - (days - 1));
+    const firstDay = startDay.toISOString().slice(0, 10);
+
+    const activities = await db.activity.findMany({
+      where: {
+        ...(taskId ? { taskId } : {}),
+        ...(domainId ? { domainId } : {}),
+        day: {
+          gte: firstDay,
+          lte: today,
+        },
       },
-    },
-    orderBy: {
-      date: "asc",
-    },
-  });
+      orderBy: [{ day: "asc" }, { startTime: "asc" }],
+    });
 
-  return NextResponse.json(activities);
+    return NextResponse.json(activities);
+  } catch (error) {
+    console.error("[ACTIVITY LIST]:", error);
+    return new NextResponse("Failed to load activities", { status: 500 });
+  }
 }

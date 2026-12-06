@@ -78,12 +78,19 @@ export const PATCH = async (
 
   const activity = await db.activity.create({
     data: {
+      label: task.label,
+      description: task.description,
+      countType: task.countType,
+      day:
+        typeof body.day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.day)
+          ? body.day
+          : new Date().toISOString().slice(0, 10),
+      duration: task.countType === "TIME" ? body.time : null,
+      checked: task.countType === "CHECKBOX" ? body.checked : null,
+      qty: task.countType === "QTY" ? body.qty : null,
       taskId,
-      duration: body.time,
-      checked: body.checked,
-      qty: body.qty,
-      date: new Date(Date.now() - (body.time ?? 600000)),
-      projectId: body.projectId,
+      projectId: task.projectId,
+      domainId: task.domainId,
     },
   });
 

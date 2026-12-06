@@ -19,17 +19,17 @@ export default async function DomainPage({
     redirect("/domains");
   }
 
-  const now = new Date();
-
-  const lastWeek = new Date();
-  lastWeek.setDate(now.getDate() - 7);
+  const today = new Date().toISOString().slice(0, 10);
+  const firstDay = new Date(`${today}T00:00:00.000Z`);
+  firstDay.setUTCDate(firstDay.getUTCDate() - 6);
+  const firstDayString = firstDay.toISOString().slice(0, 10);
 
   const tasks = await db.task.findMany({
     where: { domainId },
     include: {
       activity: {
         where: {
-          date: { gte: lastWeek, lt: now },
+          day: { gte: firstDayString, lte: today },
         },
       },
     },

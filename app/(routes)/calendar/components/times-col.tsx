@@ -2,26 +2,16 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { format } from "date-fns";
-import { Project, Task } from "@/lib/generated/prisma/client";
 import { generateTime } from "../utils/generateDates";
 import { useSelectDay } from "../store/useSelectDay";
 import {
   TaskProps,
   useTaskForm,
 } from "../../individual/[domainId]/stores/use-task-form";
-import { useActivity } from "../../individual/[domainId]/stores/use-activity-store";
-
-interface ActivityProps {
-  id: string;
-  date: Date;
-  duration: number | null;
-  checked: boolean | null;
-  qty: number | null;
-  taskId: string | null;
-  task: Task | null;
-  projectId: string;
-  project: Project | null;
-}
+import {
+  ActivityProps,
+  useActivity,
+} from "../../individual/[domainId]/stores/use-activity-store";
 
 export const TimesCol = ({
   tasks,
@@ -57,16 +47,23 @@ export const TimesCol = ({
 
   const activitiesWithLayout = useMemo(() => {
     return activities
-      .filter(
-        (activity) => activity.date.toLocaleDateString("en-CA") === selectedDay,
-      )
+      .filter((activity) => activity.day === selectedDay && activity.startTime)
       .map((activity) => {
-        const duration = activity.duration ? activity.duration / 60_000 : 0;
+        const [hour, minute] = activity.startTime!.split(":").map(Number);
+        const [endHour, endMinute] = activity.endTime
+          ? activity.endTime.split(":").map(Number)
+          : [hour, minute];
+        const endTimeInMinutes = endHour * 60 + endMinute;
+        const startTimeInMinutes = hour * 60 + minute;
+        const duration =
+          activity.duration !== null
+            ? activity.duration / 60_000
+            : endTimeInMinutes - startTimeInMinutes;
 
         return {
           ...activity,
-          hour: activity.date.getHours(),
-          top: (activity.date.getMinutes() / 60) * 100,
+          hour,
+          top: (minute / 60) * 100,
           height: (duration / 60) * 100 < 10 ? 20 : (duration / 60) * 100,
         };
       });
@@ -183,7 +180,7 @@ export const TimesCol = ({
                   >
                     <div className="absolute w-1 h-full bg-green-800 rounded-l-full left-0" />
                     <h6 className="text-xs font-medium">
-                      {activity.task?.label}
+                      {activity.task?.label ?? activity.label}
                     </h6>
                   </div>
                 ))}

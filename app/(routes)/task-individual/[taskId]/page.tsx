@@ -4,7 +4,6 @@ import { format } from "date-fns";
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis } from "recharts";
 import flame from "@/public/flame.png";
 import Image from "next/image";
-import { Separator } from "@/components/ui/separator";
 import { useEffect, useState } from "react";
 import { Activity, Task } from "@/lib/generated/prisma/client";
 import { useParams } from "next/navigation";
@@ -26,7 +25,10 @@ export default function TaskIndividual({
   const { setTask } = useTaskForm();
 
   useEffect(() => {
-    fetch(`/api/activity?days=7&taskId=${taskId}`)
+    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    fetch(
+      `/api/activity?days=7&taskId=${taskId}&timeZone=${encodeURIComponent(timeZone)}`,
+    )
       .then((res) => res.json())
       .then(setActivities);
     fetch(`/api/task/${taskId}`)
@@ -42,7 +44,7 @@ export default function TaskIndividual({
     const dateString = format(date, "yyyy-MM-dd");
 
     const dayActivities = activities.filter((activity) => {
-      return format(new Date(activity.date), "yyyy-MM-dd") === dateString;
+      return activity.day === dateString;
     });
 
     const duration = dayActivities.reduce(

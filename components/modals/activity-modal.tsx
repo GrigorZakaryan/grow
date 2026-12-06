@@ -1,10 +1,20 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { Check, Trash, X } from "lucide-react";
+import {
+  Calendar,
+  Check,
+  ChevronDown,
+  FileText,
+  Folder,
+  Search,
+  Trash,
+  X,
+} from "lucide-react";
 import { Separator } from "@/components/ui/separator";
 import axios from "axios";
-import { Task } from "@/lib/generated/prisma/client";
+import { Domain, Project, Task } from "@/lib/generated/prisma/client";
+import { format } from "date-fns";
 import { useForm } from "react-hook-form";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -12,51 +22,108 @@ import { useRouter } from "next/navigation";
 import { Spinner } from "@/components/ui/spinner";
 import { useActivity } from "@/app/(routes)/individual/[domainId]/stores/use-activity-store";
 
-type ActivityFormValues = {
-  date: string;
-  duration: number;
-  taskId: string;
+type Content =
+  | "main"
+  | "domain"
+  | "type"
+  | "time"
+  | "quantity"
+  | "priority"
+  | "project"
+  | "calendar";
+
+type TaskType = "QTY" | "TIME" | "CHECKBOX" | null;
+
+export type DomainProps = {
+  id: string;
+  label: string;
+  projects: Project[];
+  createdAt: Date;
+  updatedAt: Date;
 };
 
-const toLocalDatetime = (date: string | Date) => {
-  const d = new Date(date);
-
-  const pad = (n: number) => String(n).padStart(2, "0");
-
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(
-    d.getDate(),
-  )}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+type TaskModalProps = {
+  domains: DomainProps[];
 };
 
-export const ActivityForm = ({ tasks }: { tasks: Task[] }) => {
+export const ActivityModal = ({ domains }: { domains: DomainProps[] }) => {
   const { openActivity, setClose, activity, setActivity } = useActivity();
-  const [loading, setLoading] = useState(false);
   const router = useRouter();
 
-  const { register, handleSubmit, reset } = useForm<ActivityFormValues>({
-    defaultValues: {
-      date: toLocalDatetime(new Date()),
-      duration: 0,
-      taskId: "",
-    },
-  });
+  const [content, setContent] = useState<Content>("main");
+  const [label, setLabel] = useState(activity?.label || "");
+  const [description, setDescription] = useState(activity?.description || "");
+  const [domain, setDomain] = useState<DomainProps | null>(
+    activity?.domain || null,
+  );
+  const [project, setProject] = useState<Project | null>(
+    activity?.project || null,
+  );
+
+  const [type, setType] = useState<TaskType | null>(
+    activity?.countType || "CHECKBOX",
+  );
+
+  const [time, setTime] = useState(
+    activity?.duration ? activity.duration / 60_000 : 0,
+  ); // Total minutes
+  const [quantity, setQuantity] = useState<number | null>(
+    activity?.qty || null,
+  );
+
+  const [date, setDate] = useState<string | undefined>(
+    activity?.day || undefined,
+  );
+  const [startTime, setStartTime] = useState<string | undefined>(
+    activity?.startTime || undefined,
+  );
+  const [endTime, setEndTime] = useState<string | undefined>(
+    activity?.endTime || undefined,
+  );
 
   useEffect(() => {
-    if (activity) {
-      reset({
-        taskId: activity.taskId ?? "",
-        duration: Number(activity.duration ?? 0) / 60_000,
-        date: toLocalDatetime(activity.date),
-      });
+    if (openActivity && !activity) {
+      setContent("main");
+      setLabel("");
+      setDescription("");
+      setDomain(null);
+      setType("CHECKBOX");
+      setTime(0);
+      setQuantity(null);
+      setProject(null);
+      setDate(undefined);
+      setStartTime(undefined);
+      setEndTime(undefined);
+    } else if (openActivity && activity) {
+      setContent("main");
+      setLabel(activity.label || "");
+      setDescription(activity.description || "");
+      setDomain(activity.domain);
+      setType(activity.countType);
+      setTime(activity.duration ? activity.duration / 60_000 : 0);
+      setQuantity(activity.qty ?? null);
+      setProject(activity.project);
+      setDate(activity.day ?? undefined);
+      setStartTime(activity.startTime ?? undefined);
+      setEndTime(activity.endTime ?? undefined);
     }
-  }, [activity, reset]);
+  }, [openActivity, activity]);
 
-  const onSubmit = async (values: ActivityFormValues) => {
+  const handleCreate = async () => {
     try {
       const payload = {
-        date: new Date(values.date).toISOString(),
-        duration: values.duration,
-        taskId: values.taskId,
+        label,
+        description,
+        domainId: domain?.id,
+        projectId: project?.id ?? null,
+        taskId: activity?.taskId ?? null,
+        countType: type,
+        day: date ?? null,
+        startTime: startTime ?? null,
+        endTime: endTime ?? null,
+        duration: type === "TIME" ? time * 60_000 : null,
+        qty: type === "QTY" ? quantity : null,
+        checked: type === "CHECKBOX",
       };
 
       if (activity?.id) {
@@ -65,158 +132,721 @@ export const ActivityForm = ({ tasks }: { tasks: Task[] }) => {
         await axios.post(`/api/activity`, payload);
       }
 
-      reset();
       setActivity(null);
       setClose();
       router.refresh();
     } catch (err) {
       console.error(err);
-    }
-  };
-
-  const onDelete = async () => {
-    try {
-      setLoading(true);
-
-      await axios.delete(`/api/activity/${activity?.id}`);
-
-      setActivity(null);
-      setClose();
-      router.refresh();
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setLoading(false);
     }
   };
 
   return (
-    <div className="w-full h-dvh">
-      <AnimatePresence>
-        {openActivity && (
+    <AnimatePresence>
+      {openActivity && (
+        <motion.div
+          key="task-backdrop"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          onClick={setClose}
+          className="fixed inset-0 z-50 bg-black/50 flex items-end"
+        >
           <motion.div
+            drag={"y"}
+            dragConstraints={{ top: 5 }}
+            dragElastic={{ top: 0.2, bottom: 0.5 }}
+            onDragEnd={(_, info) => {
+              if (info.offset.y > 150 || info.velocity.y > 100) {
+                setClose();
+              }
+            }}
+            onClick={(e) => e.stopPropagation()}
             initial={{ y: "100%" }}
             animate={{ y: 0 }}
-            transition={{ duration: 0.2 }}
             exit={{ y: "100%" }}
-            className="fixed bottom-0 w-full h-full bg-[#1e1e1e] z-99 rounded-t-4xl overflow-y-auto"
+            transition={{
+              type: "spring",
+              damping: 30,
+              stiffness: 300,
+            }}
+            className="w-full h-auto max-h-[90dvh] bg-[#1e1e1e] rounded-t-4xl overflow-y-auto overscroll-contain"
           >
-            <div className="flex items-center justify-between p-5">
-              <button
-                type="button"
-                className="p-3 bg-white/10 rounded-full border border-white/15 active:bg-white/50 transition active:scale-150 duration-200"
-                onClick={() => {
-                  reset();
-                  setActivity(null);
-                  setClose();
-                }}
-              >
-                <X className="text-white" />
-              </button>
+            <div className="flex flex-col w-full pb-5">
+              {/* Drag handle */}
+              <header className="relative flex justify-center items-center w-full py-5">
+                <motion.div className="w-20 h-1.5 rounded-full bg-white/30 cursor-grab active:cursor-grabbing touch-none" />
+              </header>
 
-              <button
-                type="button"
-                onClick={handleSubmit(onSubmit)}
-                className="p-3 bg-white/10 rounded-full border border-white/15 active:bg-white/50 transition active:scale-150 duration-200"
-              >
-                <Check className="text-white" />
-              </button>
-            </div>
-
-            <div className="flex justify-center px-5 py-5 h-full">
-              <div className="flex flex-col items-start w-full pb-30">
-                <div className="rounded-4xl bg-[#313131] w-full mt-6 p-5">
-                  <div className="flex items-center justify-between w-full gap-3">
-                    <label
-                      className="text-white/50 font-normal"
-                      htmlFor="activity-task"
-                    >
-                      Task
-                    </label>
-
-                    <select
-                      id="activity-task"
-                      {...register("taskId")}
-                      className="text-right focus:outline-none bg-transparent text-white"
-                    >
-                      {tasks.map((task) => (
-                        <option
-                          key={task.id}
-                          className="text-black"
-                          value={task.id}
-                        >
-                          {task.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <Separator className="my-4" />
-
-                  <div className="flex items-center justify-between gap-3">
-                    <label
-                      className="text-white/50 font-normal"
-                      htmlFor="activity-date"
-                    >
-                      Start Date
-                    </label>
-
-                    <input
-                      {...register("date")}
-                      className="text-right text-white focus:outline-none"
-                      id="activity-date"
-                      type="datetime-local"
+              <AnimatePresence mode="wait">
+                {content === "main" && (
+                  <motion.div
+                    key="main"
+                    initial={{ opacity: 0, x: -10 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: -10 }}
+                    transition={{ duration: 0.2 }}
+                  >
+                    <MainContent
+                      description={description}
+                      setDescription={setDescription}
+                      type={type}
+                      label={label}
+                      setLabel={setLabel}
+                      domain={domain}
+                      setContent={setContent}
+                      time={time}
+                      quantity={quantity}
                     />
-                  </div>
-
-                  <Separator className="my-4" />
-
-                  <div className="flex items-center justify-between gap-3">
-                    <label
-                      className="text-white/50 font-normal"
-                      htmlFor="activity-duration"
-                    >
-                      Duration
-                    </label>
-
-                    <input
-                      {...register("duration", {
-                        valueAsNumber: true,
-                      })}
-                      className="text-right text-white focus:outline-none"
-                      id="activity-duration"
-                      type="number"
-                      placeholder="45 (in min)"
-                    />
-                  </div>
-                </div>
-
-                {activity?.id && (
-                  <div className="w-full mt-6 pb-6">
-                    <Button
-                      type="button"
-                      disabled={loading}
-                      onClick={onDelete}
-                      size="lg"
-                      className="w-full"
-                      variant="destructive"
-                    >
-                      {loading ? (
-                        <Spinner />
-                      ) : (
-                        <div className="flex items-center gap-1">
-                          <Trash />
-                          Delete Activity
-                        </div>
-                      )}
-                    </Button>
-                  </div>
+                  </motion.div>
                 )}
-              </div>
+                {content === "domain" && (
+                  <motion.div
+                    key="domain"
+                    initial={{ opacity: 0, x: 10 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: 10 }}
+                    transition={{ duration: 0.2 }}
+                  >
+                    <DomainContent
+                      domains={domains}
+                      selectedDomain={domain}
+                      setDomain={setDomain}
+                      setContent={setContent}
+                    />
+                  </motion.div>
+                )}
+                {content === "type" && (
+                  <motion.div
+                    key="type"
+                    initial={{ opacity: 0, x: 10 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: 10 }}
+                    transition={{ duration: 0.2 }}
+                  >
+                    <TypeContent
+                      selectedType={type}
+                      setType={setType}
+                      setContent={setContent}
+                    />
+                  </motion.div>
+                )}
+                {content === "time" && (
+                  <motion.div
+                    key="time"
+                    initial={{ opacity: 0, x: 10 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: 10 }}
+                    transition={{ duration: 0.2 }}
+                  >
+                    <TimeContent time={time} setTime={setTime} />
+                  </motion.div>
+                )}
+
+                {content === "quantity" && (
+                  <motion.div
+                    key="quantity"
+                    initial={{ opacity: 0, x: 10 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: 10 }}
+                    transition={{ duration: 0.2 }}
+                  >
+                    <QuantityContent
+                      quantity={quantity}
+                      setQuantity={setQuantity}
+                    />
+                  </motion.div>
+                )}
+
+                {content === "project" && (
+                  <motion.div
+                    key="project"
+                    initial={{ opacity: 0, x: 10 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: 10 }}
+                    transition={{ duration: 0.2 }}
+                  >
+                    <ProjectContent
+                      selectedProject={project}
+                      setContent={setContent}
+                      setProject={setProject}
+                      selectedDomain={domain}
+                    />
+                  </motion.div>
+                )}
+
+                {content === "calendar" && (
+                  <motion.div
+                    key="priority"
+                    initial={{ opacity: 0, x: 10 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: 10 }}
+                    transition={{ duration: 0.2 }}
+                  >
+                    <CalendarContent
+                      startTime={startTime}
+                      endTime={endTime}
+                      setStartTime={setStartTime}
+                      setEndTime={setEndTime}
+                      setDate={setDate}
+                      date={date}
+                      setContent={setContent}
+                    />
+                  </motion.div>
+                )}
+              </AnimatePresence>
+
+              {/* Footer */}
+              <footer className="flex justify-end items-center w-full border-t border-white/10 p-5">
+                {content === "main" ? (
+                  <div className="flex items-center gap-7">
+                    <div
+                      onClick={() => {
+                        if (!domain) return;
+
+                        setContent("project");
+                      }}
+                    >
+                      <Folder
+                        fill={
+                          !project ? "transparent" : "oklch(71.2% 0.194 13.428)"
+                        }
+                        className={`${project ? "text-rose-400" : "text-white/60"}`}
+                      />
+                    </div>
+                    <div
+                      onClick={() => {
+                        const startDate = new Date();
+                        const endDate = new Date();
+                        endDate.setMinutes(endDate.getMinutes() + 30);
+
+                        const formattedStartTime = [
+                          String(startDate.getHours()).padStart(2, "0"),
+                          String(startDate.getMinutes()).padStart(2, "0"),
+                        ].join(":");
+
+                        const formattedEndTime = [
+                          String(endDate.getHours()).padStart(2, "0"),
+                          String(endDate.getMinutes()).padStart(2, "0"),
+                        ].join(":");
+
+                        setContent("calendar");
+                        setDate(format(new Date(), "yyyy-MM-dd"));
+                        setStartTime(formattedStartTime);
+                        setEndTime(formattedEndTime);
+                      }}
+                    >
+                      <Calendar className="text-white/60" />
+                    </div>
+
+                    <button
+                      disabled={!label.trim() || !domain || !type}
+                      onClick={handleCreate}
+                      className="px-5 py-2 rounded-xl bg-white text-black font-medium disabled:opacity-30 disabled:cursor-not-allowed"
+                    >
+                      {activity ? "Update" : "Create"}
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    onClick={() => setContent("main")}
+                    className="px-4 py-2 rounded-xl bg-white/10 text-white"
+                  >
+                    Continue
+                  </button>
+                )}
+              </footer>
             </div>
           </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+};
+
+const MainContent = ({
+  label,
+  description,
+  setDescription,
+  setLabel,
+  domain,
+  quantity,
+  time,
+  type,
+  setContent,
+}: {
+  label: string;
+  setLabel: (label: string) => void;
+  description: string;
+  setDescription: (desc: string) => void;
+  domain: Domain | null;
+  type: TaskType;
+  time: number;
+  quantity: number | null;
+  setContent: (content: Content) => void;
+}) => {
+  return (
+    <main className="pb-10 px-5">
+      <button
+        type="button"
+        onClick={() => setContent("domain")}
+        className="flex items-center gap-1"
+      >
+        <p className="text-white/50">
+          In{" "}
+          <span className="text-white/80 font-medium">
+            {domain?.label ?? "Select Domain"}
+          </span>
+        </p>
+        <ChevronDown className="text-white/80 w-4 h-4" />
+      </button>
+
+      <input
+        value={label}
+        onChange={(e) => setLabel(e.target.value)}
+        className="w-full text-white font-medium text-3xl bg-transparent outline-none placeholder:text-white/40 placeholder:font-medium mt-4"
+        type="text"
+        placeholder="Untitled Activity"
+      />
+      <textarea
+        value={description}
+        onChange={(e) => setDescription(e.target.value)}
+        name="description"
+        id="description"
+        placeholder="Click here to start typing description..."
+        className="h-14 mt-5 w-full focus::outine-none"
+      ></textarea>
+      <div onClick={() => setContent("type")} className="flex flex-col mt-5">
+        <div className="flex items-center gap-5">
+          <div className="w-10 h-10 bg-white/10 rounded-full flex items-center justify-center">
+            <FileText className="w-5 h-5 text-white/50" />
+          </div>
+          <div
+            className={`border-t w-full flex-1 ${type === null ? "py-5" : "pt-2 pb-5"}`}
+          >
+            {type === null && <p className="text-white/50">Select Metric</p>}
+            {type !== null && (
+              <div className="flex flex-col items-start gap-0.5">
+                <p className="text-white/50 text-xs">Select Metric</p>
+                <h6 className="font-medium">
+                  {type === "QTY" && (
+                    <>
+                      Quantity
+                      {quantity !== null && ` · ${quantity}`}
+                    </>
+                  )}
+
+                  {type === "TIME" && (
+                    <>
+                      Time
+                      {time > 0 && ` · ${Math.floor(time / 60)}h ${time % 60}m`}
+                    </>
+                  )}
+
+                  {type === "CHECKBOX" && "Checkbox"}
+                </h6>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </main>
+  );
+};
+
+const DomainContent = ({
+  domains,
+  selectedDomain,
+  setDomain,
+  setContent,
+}: {
+  domains: DomainProps[];
+  selectedDomain: DomainProps | null;
+  setDomain: (domain: DomainProps) => void;
+  setContent: (content: "main" | "domain") => void;
+}) => {
+  const [search, setSearch] = useState("");
+
+  const filteredDomains = domains.filter((domain) =>
+    domain.label.toLowerCase().includes(search.toLowerCase().trim()),
+  );
+
+  const handleSelect = (domain: DomainProps) => {
+    setDomain(domain);
+    setContent("main");
+  };
+
+  return (
+    <main className="pb-10 px-5">
+      {/* Search */}
+      <div className="flex items-center gap-2 w-full h-11 bg-white/10 rounded-xl px-3">
+        <Search className="w-5 h-5 text-white/50 shrink-0" />
+
+        <input
+          autoFocus
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          type="text"
+          className="w-full flex-1 bg-transparent text-white outline-none placeholder:text-white/40"
+          placeholder="Search for domains..."
+        />
+
+        {search && (
+          <button
+            type="button"
+            onClick={() => setSearch("")}
+            className="text-white/50"
+          >
+            <X className="w-4 h-4" />
+          </button>
         )}
-      </AnimatePresence>
-    </div>
+      </div>
+
+      {/* Domain list */}
+      <div className="mt-6">
+        <h1 className="text-sm font-medium text-white/50 mb-3">Domains</h1>
+
+        <div className="flex flex-col">
+          {filteredDomains.length > 0 ? (
+            filteredDomains.map((item) => {
+              const isSelected = selectedDomain?.id === item.id;
+
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => handleSelect(item)}
+                  className="flex items-center justify-between w-full py-3 border-b border-white/5 text-left"
+                >
+                  <span className="text-white/90 font-medium">
+                    {item.label}
+                  </span>
+
+                  {isSelected && <Check className="w-5 h-5 text-white" />}
+                </button>
+              );
+            })
+          ) : (
+            <p className="text-white/40 text-sm py-5 text-center">
+              No domains found.
+            </p>
+          )}
+        </div>
+      </div>
+    </main>
+  );
+};
+
+const TypeContent = ({
+  selectedType,
+  setType,
+  setContent,
+}: {
+  selectedType: TaskType | null;
+  setType: (type: TaskType | null) => void;
+  setContent: (content: Content) => void;
+}) => {
+  const types: { label: string; value: TaskType }[] = [
+    { label: "Quantity", value: "QTY" },
+    { label: "Time", value: "TIME" },
+    { label: "Checkbox", value: "CHECKBOX" },
+  ];
+  const [search, setSearch] = useState("");
+
+  const filteredMetrics = types.filter((type) =>
+    type.label.toLowerCase().includes(search.toLowerCase().trim()),
+  );
+
+  const handleSelect = (type: TaskType | null) => {
+    setType(type);
+
+    if (type === "TIME") {
+      setContent("time");
+    } else if (type === "QTY") {
+      setContent("quantity");
+    } else {
+      setContent("main");
+    }
+  };
+  return (
+    <main className="pb-10 px-5">
+      {/* Search */}
+      <div className="flex items-center gap-2 w-full h-11 bg-white/10 rounded-xl px-3">
+        <Search className="w-5 h-5 text-white/50 shrink-0" />
+
+        <input
+          autoFocus
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          type="text"
+          className="w-full flex-1 bg-transparent text-white outline-none placeholder:text-white/40"
+          placeholder="Search for metrics..."
+        />
+
+        {search && (
+          <button
+            type="button"
+            onClick={() => setSearch("")}
+            className="text-white/50"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        )}
+      </div>
+
+      {/* Domain list */}
+      <div className="mt-6">
+        <h1 className="text-sm font-medium text-white/50 mb-3">Metrics</h1>
+
+        <div className="flex flex-col">
+          {filteredMetrics.length > 0 ? (
+            filteredMetrics.map((item) => {
+              const isSelected = selectedType === item.value;
+
+              return (
+                <button
+                  key={item.value}
+                  type="button"
+                  onClick={() => handleSelect(item.value)}
+                  className="flex items-center justify-between w-full py-3 border-b border-white/5 text-left"
+                >
+                  <span className="text-white/90 font-medium">
+                    {item.label}
+                  </span>
+
+                  {isSelected && <Check className="w-5 h-5 text-white" />}
+                </button>
+              );
+            })
+          ) : (
+            <p className="text-white/40 text-sm py-5 text-center">
+              No metric found.
+            </p>
+          )}
+        </div>
+      </div>
+    </main>
+  );
+};
+
+const TimeContent = ({
+  time,
+  setTime,
+}: {
+  time: number;
+  setTime: (time: number) => void;
+}) => {
+  const hours = Math.floor(time / 60);
+  const minutes = time % 60;
+
+  return (
+    <main className="pb-10 px-5">
+      <h1 className="text-sm font-medium text-white/50 mb-5">Duration</h1>
+
+      <div className="flex items-center gap-4">
+        <div className="flex-1">
+          <label className="text-xs text-white/40 mb-2 block">Hours</label>
+
+          <input
+            type="number"
+            min={0}
+            value={hours}
+            onChange={(e) => {
+              const value = Math.max(0, Number(e.target.value) || 0);
+              setTime(value * 60 + minutes);
+            }}
+            className="w-full h-14 bg-white/10 rounded-xl px-4 text-white text-xl outline-none"
+          />
+        </div>
+
+        <div className="flex-1">
+          <label className="text-xs text-white/40 mb-2 block">Minutes</label>
+
+          <input
+            type="number"
+            min={0}
+            max={59}
+            value={minutes}
+            onChange={(e) => {
+              const value = Math.min(
+                59,
+                Math.max(0, Number(e.target.value) || 0),
+              );
+
+              setTime(hours * 60 + value);
+            }}
+            className="w-full h-14 bg-white/10 rounded-xl px-4 text-white text-xl outline-none"
+          />
+        </div>
+      </div>
+
+      <p className="text-white/40 text-xs mt-4">
+        Selected duration: {hours}h {minutes}m
+      </p>
+    </main>
+  );
+};
+
+const QuantityContent = ({
+  quantity,
+  setQuantity,
+}: {
+  quantity: number | null;
+  setQuantity: (quantity: number | null) => void;
+}) => {
+  return (
+    <main className="pb-10 px-5">
+      <h1 className="text-sm font-medium text-white/50 mb-5">Quantity</h1>
+
+      <input
+        autoFocus
+        type="number"
+        min={1}
+        step={1}
+        value={quantity ?? ""}
+        onChange={(e) => {
+          const value = e.target.value;
+          setQuantity(value === "" ? null : Math.max(0, Number(value)));
+        }}
+        placeholder="Enter quantity..."
+        className="w-full h-14 bg-white/10 rounded-xl px-4 text-white text-xl outline-none placeholder:text-white/30"
+      />
+    </main>
+  );
+};
+
+const ProjectContent = ({
+  selectedDomain,
+  setProject,
+  setContent,
+  selectedProject,
+}: {
+  selectedProject: Project | null;
+  selectedDomain: DomainProps | null;
+  setProject: (project: Project) => void;
+  setContent: (content: "main" | "domain") => void;
+}) => {
+  const [search, setSearch] = useState("");
+
+  const filteredProjects = selectedDomain?.projects.filter((project) =>
+    project.label.toLowerCase().includes(search.toLowerCase().trim()),
+  );
+
+  const handleSelect = (project: Project) => {
+    setProject(project);
+    setContent("main");
+  };
+
+  return (
+    <main className="pb-10 px-5">
+      {/* Search */}
+      <div className="flex items-center gap-2 w-full h-11 bg-white/10 rounded-xl px-3">
+        <Search className="w-5 h-5 text-white/50 shrink-0" />
+
+        <input
+          autoFocus
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          type="text"
+          className="w-full flex-1 bg-transparent text-white outline-none placeholder:text-white/40"
+          placeholder="Search for domains..."
+        />
+
+        {search && (
+          <button
+            type="button"
+            onClick={() => setSearch("")}
+            className="text-white/50"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        )}
+      </div>
+
+      {/* Project list */}
+      <div className="mt-6">
+        <h1 className="text-sm font-medium text-white/50 mb-3">Projects</h1>
+
+        <div className="flex flex-col">
+          {filteredProjects && filteredProjects.length > 0 ? (
+            filteredProjects.map((item) => {
+              const isSelected = selectedProject?.id === item.id;
+
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => handleSelect(item)}
+                  className="flex items-center justify-between w-full py-3 border-b border-white/5 text-left"
+                >
+                  <span className="text-white/90 font-medium">
+                    {item.label}
+                  </span>
+
+                  {isSelected && <Check className="w-5 h-5 text-white" />}
+                </button>
+              );
+            })
+          ) : (
+            <p className="text-white/40 text-sm py-5 text-center">
+              No projects found.
+            </p>
+          )}
+        </div>
+      </div>
+    </main>
+  );
+};
+
+const CalendarContent = ({
+  setContent,
+  setDate,
+  startTime,
+  endTime,
+  setStartTime,
+  setEndTime,
+  date,
+}: {
+  setContent: (content: Content) => void;
+  setDate: (date: string) => void;
+  setStartTime: (time: string | undefined) => void;
+  setEndTime: (time: string | undefined) => void;
+  startTime: string | undefined;
+  endTime: string | undefined;
+  date: string | undefined;
+}) => {
+  return (
+    <main className="pb-10 pr-10 pl-7 w-full">
+      <div className="flex items-center gap-4 w-full">
+        <div className="w-full">
+          <label className="text-xs text-white/40 mb-2 block">Date</label>
+          <input
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+            type="date"
+            className="h-14 bg-white/10 pl-3 w-full rounded-xl text-white text-xl outline-none"
+          />
+        </div>
+      </div>
+      <div className="flex items-center gap-7 w-full mt-5">
+        <div className="w-full">
+          <label className="text-xs text-white/40 mb-2 block">Start Time</label>
+          <input
+            value={startTime}
+            onChange={(e) => setStartTime(e.target.value)}
+            type="time"
+            className="h-14 bg-white/10 pl-3 w-full rounded-xl text-white text-xl outline-none"
+          />
+        </div>
+        <div className="w-full">
+          <label className="text-xs text-white/40 mb-2 block">End Time</label>
+          <input
+            value={endTime}
+            onChange={(e) => setEndTime(e.target.value)}
+            type="time"
+            className="h-14 bg-white/10 pl-3 w-full rounded-xl text-white text-xl outline-none"
+          />
+        </div>
+      </div>
+    </main>
   );
 };

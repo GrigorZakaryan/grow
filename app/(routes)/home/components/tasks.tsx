@@ -38,7 +38,7 @@ export const HomeTasks = () => {
 
   return (
     <div className="w-full mt-5">
-      <div className="flex flex-col items-center gap-3 mt-4 w-full overflow-y-auto overflow-x-hidden px-5">
+      <div className="flex items-center gap-3 mt-4 w-full overflow-x-auto px-5">
         {tasks && tasks.map((task) => <TaskCard2 task={task} key={task.id} />)}
         {loading && <div className="flex  rounded-2xl bg-muted min-h-50"></div>}
       </div>

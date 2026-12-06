@@ -471,7 +471,7 @@ export const TaskCard2 = ({ task }: { task: TaskProps }) => {
         setTask(task);
         setOpenTask();
       }}
-      className="rounded-3xl bg-white/10 w-full"
+      className="rounded-3xl bg-white/7 min-w-80"
     >
       <div className="p-5">
         <header className="flex items-start w-full justify-between">
@@ -503,7 +503,9 @@ export const TaskCard2 = ({ task }: { task: TaskProps }) => {
           </div>
         </header>
         <main className="mt-2 border-b pb-5">
-          <p className="text-xs text-white/70">{task.description}</p>
+          <p className="text-xs text-white/70 line-clamp-1">
+            {task.description}
+          </p>
         </main>
         <footer className="pt-5">
           <div>

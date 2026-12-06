@@ -1,10 +1,9 @@
 "use client";
 
-import { DomainStats } from "@/components/stats/domain-stats";
 import { Header } from "./components/header";
-import { HomeReflections } from "./components/home-reflections";
 import { QuickActions } from "./components/qucik-actions";
 import { HomeTasks } from "./components/tasks";
+import { ProductivityCard } from "./components/productivity-card";
 
 export default function Home() {
   const hour = new Date().getHours();
@@ -37,18 +36,18 @@ export default function Home() {
 
   return (
     <div className={`w-full h-full py-2 ${background}`}>
-      <div className="w-full h-full overflow-y-scroll pb-40 ">
+      <div className="relative w-full h-full overflow-y-scroll pb-40 z-5">
         <Header />
         <h1 className="text-3xl font-semibold ml-5 mt-5">
           Good {greeting}, <br />
           Grigor Zakaryan
         </h1>
+
         <div className="flex items-center w-full mt-10">
           <QuickActions />
         </div>
-        {/*<DomainStats /> */}
+        <ProductivityCard />
         <HomeTasks />
-        {/*<HomeReflections /> */}
       </div>
     </div>
   );

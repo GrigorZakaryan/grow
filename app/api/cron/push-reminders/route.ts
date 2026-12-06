@@ -61,12 +61,23 @@ export async function POST(request: NextRequest) {
     db.pushSettings.findUnique({ where: { id: "default" } }),
     db.pushSubscription.findMany(),
   ]);
-  if (!subscriptions.length) return NextResponse.json({ sent: 0, failed: 0 });
-
   const timeZone = settings?.timeZone ?? "UTC";
   const reminderMinutes = settings?.reminderMinutes ?? 0;
   const now = new Date();
   const today = formatInTimeZone(now, timeZone, "yyyy-MM-dd");
+  const localNow = formatInTimeZone(now, timeZone, "yyyy-MM-dd HH:mm:ss");
+  if (!subscriptions.length) {
+    return NextResponse.json({
+      sent: 0,
+      failed: 0,
+      reason: "no_subscriptions",
+      subscriptions: 0,
+      timeZone,
+      localNow,
+      reminderMinutes,
+    });
+  }
+
   // Tomorrow is needed when a reminder is configured before a task shortly
   // after midnight (for example, 60 minutes before a 00:30 start).
   const candidateDays = [previousDay(today), today, nextDay(today)];
@@ -80,6 +91,11 @@ export async function POST(request: NextRequest) {
 
   let sent = 0;
   let failed = 0;
+  let matchingOccurrences = 0;
+  let dueOccurrences = 0;
+  let outsideDeliveryWindow = 0;
+  let alreadySent = 0;
+  let deliveryAttempts = 0;
   const leaseUntil = new Date(now.getTime() + 2 * 60_000);
 
   for (const task of tasks) {
@@ -87,6 +103,7 @@ export async function POST(request: NextRequest) {
 
     for (const day of candidateDays) {
       if (!isOccurrenceOnDay(task, day)) continue;
+      matchingOccurrences++;
       const scheduledFor = fromZonedTime(`${day} ${task.startTime}:00`, timeZone);
       const notificationTime = new Date(
         scheduledFor.getTime() - reminderMinutes * 60_000,
@@ -94,7 +111,11 @@ export async function POST(request: NextRequest) {
       const delay = now.getTime() - notificationTime.getTime();
       // The scheduler should run every minute; allow a five-minute late window
       // so brief scheduler delays do not lose a reminder.
-      if (delay < 0 || delay > 5 * 60_000) continue;
+      if (delay < 0 || delay > 5 * 60_000) {
+        outsideDeliveryWindow++;
+        continue;
+      }
+      dueOccurrences++;
 
       for (const subscription of subscriptions) {
         await db.pushDelivery.createMany({
@@ -116,7 +137,10 @@ export async function POST(request: NextRequest) {
           },
           select: { id: true, sentAt: true },
         });
-        if (!delivery || delivery.sentAt) continue;
+        if (!delivery || delivery.sentAt) {
+          alreadySent++;
+          continue;
+        }
 
         const claim = await db.pushDelivery.updateMany({
           where: {
@@ -129,6 +153,7 @@ export async function POST(request: NextRequest) {
         if (!claim.count) continue;
 
         try {
+          deliveryAttempts++;
           await sendTaskReminder(subscription, {
             title: task.label,
             body: `${task.domain.label} · scheduled for ${task.startTime}`,
@@ -160,7 +185,20 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  return NextResponse.json({ sent, failed });
+  return NextResponse.json({
+    sent,
+    failed,
+    subscriptions: subscriptions.length,
+    eligibleTasks: tasks.length,
+    matchingOccurrences,
+    dueOccurrences,
+    outsideDeliveryWindow,
+    deliveryAttempts,
+    alreadySent,
+    timeZone,
+    localNow,
+    reminderMinutes,
+  });
 }
 
 // Scheduled platform jobs typically invoke a URL with GET. Keep POST available

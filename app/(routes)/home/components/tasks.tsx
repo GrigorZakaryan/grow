@@ -10,34 +10,7 @@ import {
 import axios from "axios";
 import { useEffect, useState } from "react";
 import { TaskCard, TaskCard2 } from "./task-card";
-
-export type TaskProps = {
-  id: string;
-  label: string;
-  description: string | null;
-  recurrence: TaskType;
-  frequency: TaskFrequency | null;
-  status: TaskStatus;
-  priority: number;
-  countType: TaskCountType;
-  qty: number | null;
-  finalQty: number | null;
-  timeMS: number | null;
-  finalTimeMS: number | null;
-  checked: boolean | null;
-  domainId: string;
-  day: string | null;
-  startTime: string | null;
-  endTime: string | null;
-  createdAt: Date;
-  updatedAt: Date;
-  lastResetAt: Date | null;
-  showOnCalendar: boolean;
-  streakDays: number | null;
-  domain: Domain;
-  projectId: string;
-  project: Project;
-};
+import { TaskProps } from "../../individual/[domainId]/stores/use-task-form";
 
 export const HomeTasks = () => {
   const [tasks, setTasks] = useState<TaskProps[]>([]);

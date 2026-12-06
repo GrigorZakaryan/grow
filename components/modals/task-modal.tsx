@@ -16,7 +16,7 @@ import {
 import { AnimatePresence, motion, StepId } from "motion/react";
 import { useEffect, useState } from "react";
 
-type DomainProps = {
+export type DomainProps = {
   id: string;
   label: string;
   projects: Project[];
@@ -41,61 +41,102 @@ type Content =
 type TaskType = "QTY" | "TIME" | "CHECKBOX" | null;
 
 export const TaskModal = ({ domains }: TaskModalProps) => {
-  const { openTask, setClose } = useTaskForm();
+  const { openTask, setClose, task } = useTaskForm();
 
   const [content, setContent] = useState<Content>("main");
-  const [label, setLabel] = useState("");
-  const [description, setDescription] = useState("");
-  const [domain, setDomain] = useState<DomainProps | null>(null);
-  const [project, setProject] = useState<Project | null>(null);
+  const [label, setLabel] = useState(task?.label || "");
+  const [description, setDescription] = useState(task?.description || "");
+  const [domain, setDomain] = useState<DomainProps | null>(
+    task?.domain || null,
+  );
+  const [project, setProject] = useState<Project | null>(task?.project || null);
 
-  const [type, setType] = useState<TaskType | null>("CHECKBOX");
+  const [type, setType] = useState<TaskType | null>(
+    task?.countType || "CHECKBOX",
+  );
 
-  const [time, setTime] = useState(0); // Total minutes
-  const [quantity, setQuantity] = useState<number | null>(null);
+  const [time, setTime] = useState(task?.finalTimeMS || 0); // Total minutes
+  const [quantity, setQuantity] = useState<number | null>(
+    task?.finalQty || null,
+  );
 
-  const [priority, setPriority] = useState(0);
+  const [priority, setPriority] = useState(task?.priority || 0);
 
-  const [date, setDate] = useState<string | undefined>(undefined);
-  const [startTime, setStartTime] = useState<string | undefined>(undefined);
-  const [endTime, setEndTime] = useState<string | undefined>(undefined);
+  const [date, setDate] = useState<string | undefined>(task?.day || undefined);
+  const [startTime, setStartTime] = useState<string | undefined>(
+    task?.startTime || undefined,
+  );
+  const [endTime, setEndTime] = useState<string | undefined>(
+    task?.endTime || undefined,
+  );
   const [reccurence, setReccurence] = useState<"ONE_TIME" | "REPEATING">(
-    "ONE_TIME",
+    task?.recurrence || "ONE_TIME",
   );
 
   // Reset the form whenever the modal opens.
   useEffect(() => {
-    if (openTask) {
+    if (openTask && !task) {
       setContent("main");
       setLabel("");
+      setDescription("");
       setDomain(null);
       setType("CHECKBOX");
       setTime(0);
       setQuantity(null);
       setPriority(0);
       setProject(null);
+    } else if (openTask && task) {
+      setContent("main");
+      setLabel(task.label);
+      setDescription(task.description || "");
+      setDomain(task.domain);
+      setType(task.countType);
+      setTime(task.finalTimeMS || 0);
+      setQuantity(task.finalQty || null);
+      setPriority(task.priority);
+      setProject(task.project);
     }
   }, [openTask]);
 
   const handleCreate = async () => {
     if (!label.trim() || !domain || !type || type === null) return;
 
-    try {
-      await axios.post(`/individual/${domain.id}/api/tasks`, {
-        label,
-        reccurence,
-        countType: type,
-        priority,
-        day: date,
-        startTime,
-        endTime,
-        finalQty: quantity,
-        finalTimeMS: time,
-        projectId: project?.id,
-        description,
-      });
-    } catch (err) {
-      console.error(err);
+    if (!task) {
+      try {
+        await axios.post(`/individual/${domain.id}/api/tasks`, {
+          label,
+          reccurence,
+          countType: type,
+          priority,
+          day: date,
+          startTime,
+          endTime,
+          finalQty: quantity,
+          finalTimeMS: time,
+          projectId: project?.id,
+          description,
+        });
+      } catch (err) {
+        console.error(err);
+      }
+    } else if (task) {
+      try {
+        await axios.patch(`/individual/${domain.id}/${task.id}/api/edit`, {
+          label,
+          reccurence,
+          countType: type,
+          priority,
+          day: date,
+          startTime,
+          endTime,
+          finalQty: quantity,
+          finalTimeMS: time,
+          projectId: project?.id,
+          description,
+        });
+      } catch (err) {
+        console.error(err);
+      }
     }
 
     setClose();
@@ -346,7 +387,7 @@ export const TaskModal = ({ domains }: TaskModalProps) => {
                       onClick={handleCreate}
                       className="px-5 py-2 rounded-xl bg-white text-black font-medium disabled:opacity-30 disabled:cursor-not-allowed"
                     >
-                      Create
+                      {task ? "Update" : "Create"}
                     </button>
                   </div>
                 ) : (

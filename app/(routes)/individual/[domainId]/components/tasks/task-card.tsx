@@ -20,8 +20,7 @@ import {
   StepForward,
 } from "lucide-react";
 import { useState } from "react";
-import { useTaskForm } from "../../stores/use-task-form";
-import { TaskProps } from "@/app/(routes)/home/components/tasks";
+import { TaskProps, useTaskForm } from "../../stores/use-task-form";
 
 export const TaskCard = ({
   task,

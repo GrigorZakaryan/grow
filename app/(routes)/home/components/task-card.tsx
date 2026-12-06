@@ -12,7 +12,6 @@ import {
   PlayCircle,
   StepForward,
 } from "lucide-react";
-import { TaskProps } from "./tasks";
 import { Button } from "@/components/ui/button";
 import { useEffect, useState } from "react";
 import { format } from "date-fns";
@@ -20,7 +19,10 @@ import { Activity } from "@/lib/generated/prisma/client";
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis } from "recharts";
 import { Spinner } from "@/components/ui/spinner";
 import { useTimer } from "@/components/modals/stores/use-timer-store";
-import { useTaskForm } from "../../individual/[domainId]/stores/use-task-form";
+import {
+  TaskProps,
+  useTaskForm,
+} from "../../individual/[domainId]/stores/use-task-form";
 import flame from "@/public/flame.png";
 import axios from "axios";
 import Image from "next/image";
@@ -457,8 +459,15 @@ export const TaskCard = ({
 };
 
 export const TaskCard2 = ({ task }: { task: TaskProps }) => {
+  const { setOpenTask, setTask } = useTaskForm();
   return (
-    <div className="rounded-3xl bg-white/10 w-full">
+    <div
+      onClick={() => {
+        setTask(task);
+        setOpenTask();
+      }}
+      className="rounded-3xl bg-white/10 w-full"
+    >
       <div className="p-5">
         <header className="flex items-start w-full justify-between">
           <div>

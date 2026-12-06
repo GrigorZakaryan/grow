@@ -2,8 +2,8 @@
 import { useEffect, useState } from "react";
 import axios from "axios";
 import { Domain } from "@/lib/generated/prisma/client";
-import { TaskProps } from "@/app/(routes)/home/components/tasks";
 import { TaskCard } from "@/app/(routes)/home/components/task-card";
+import { TaskProps } from "../../stores/use-task-form";
 
 export const Tasks = ({ domain }: { domain: Domain }) => {
   const [tasks, setTasks] = useState<TaskProps[]>([]);

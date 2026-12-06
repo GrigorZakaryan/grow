@@ -5,7 +5,10 @@ import { format } from "date-fns";
 import { Project, Task } from "@/lib/generated/prisma/client";
 import { generateTime } from "../utils/generateDates";
 import { useSelectDay } from "../store/useSelectDay";
-import { useTaskForm } from "../../individual/[domainId]/stores/use-task-form";
+import {
+  TaskProps,
+  useTaskForm,
+} from "../../individual/[domainId]/stores/use-task-form";
 import { useActivity } from "../../individual/[domainId]/stores/use-activity-store";
 
 interface ActivityProps {
@@ -24,7 +27,7 @@ export const TimesCol = ({
   tasks,
   activities,
 }: {
-  tasks: Task[];
+  tasks: TaskProps[];
   activities: ActivityProps[];
 }) => {
   const times = generateTime();

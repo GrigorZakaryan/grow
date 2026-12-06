@@ -10,7 +10,10 @@ import { Activity, Task } from "@/lib/generated/prisma/client";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { formatMinutes } from "@/utils/time-converter";
-import { useTaskForm } from "../../individual/[domainId]/stores/use-task-form";
+import {
+  TaskProps,
+  useTaskForm,
+} from "../../individual/[domainId]/stores/use-task-form";
 
 export default function TaskIndividual({
   params,
@@ -18,7 +21,7 @@ export default function TaskIndividual({
   params: Promise<{ taskId: string }>;
 }) {
   const [activities, setActivities] = useState<Activity[]>([]);
-  const [task, setTaskState] = useState<Task>();
+  const [task, setTaskState] = useState<TaskProps>();
   const { taskId } = useParams<{ taskId: string }>();
   const { setTask } = useTaskForm();
 

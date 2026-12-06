@@ -4,11 +4,29 @@ import { TimesCol } from "./components/times-col";
 import db from "@/lib/db";
 
 export default async function CalendarPage() {
-  const tasks = await db.task.findMany({ where: { day: { not: null } } });
-  const activities = await db.activity.findMany({
-    where: { taskId: { not: null } },
-    include: { task: true, project: true },
+  const tasks = await db.task.findMany({
+    where: { day: { not: null } },
+    include: { domain: { include: { projects: true } }, project: true },
   });
+  const activities = (
+    await db.activity.findMany({
+      where: {
+        taskId: { not: null },
+        projectId: { not: null },
+      },
+      include: { task: true, project: true },
+    })
+  ).flatMap((activity) =>
+    activity.taskId !== null && activity.projectId !== null
+      ? [
+          {
+            ...activity,
+            taskId: activity.taskId,
+            projectId: activity.projectId,
+          },
+        ]
+      : [],
+  );
   return (
     <div className="w-full h-full px-5 py-2">
       <Header />

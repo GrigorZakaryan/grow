@@ -41,7 +41,7 @@ export default function Home() {
         <Header />
         <h1 className="text-3xl font-semibold ml-5 mt-5">
           Good {greeting}, <br />
-          Grigor Zakaryan!
+          Grigor Zakaryan
         </h1>
         <div className="flex items-center w-full mt-10">
           <QuickActions />
